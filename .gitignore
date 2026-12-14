@@ -1,0 +1,44 @@
+__pycache__/
+*.py[cod]
+*.so
+*.whl
+!vendor/wheels/*.whl
+node_modules/
+ui/dist/
+ui/coverage/
+.venv/
+dist/
+.DS_Store
+.venv/
+.rivus_secret
+rivus.env
+logs/
+ui/node_modules/
+
+# Terraform — provider cache, local state, plans, and secret-bearing tfvars.
+# State for infra/aws/{prod,staging} lives in the rivus-tfstate-297195401577
+# S3 backend; a local terraform.tfstate here would be an accident and can
+# contain plaintext secrets, so it must never be tracked. Note the committed
+# infra/aws/prod/terraform.tfvars is deliberate — it carries only Secrets
+# Manager ARN selectors, never secret values.
+infra/aws/prod/.terraform/
+infra/aws/prod/.terraform-lambda-build/
+infra/aws/prod/terraform.tfstate*
+infra/aws/prod/*.tfplan
+infra/aws/prod/rivus_image.auto.tfvars
+infra/aws/staging/.terraform/
+infra/aws/staging/terraform.tfstate*
+infra/aws/staging/*.tfplan
+infra/aws/staging/*.auto.tfvars
+infra/aws/staging/terraform.tfvars
+infra/cloudflare/.terraform/
+infra/cloudflare/terraform.tfstate*
+infra/cloudflare/terraform.tfvars
+infra/azure/prod/.terraform/
+infra/azure/prod/terraform.tfstate*
+infra/azure/prod/*.tfplan
+infra/azure/prod/*.auto.tfvars
+infra/azure/prod/terraform.tfvars
+infra/gcp/rivus-runtime/.terraform/
+infra/gcp/rivus-runtime/terraform.tfstate*
+infra/gcp/rivus-runtime/*.tfplan

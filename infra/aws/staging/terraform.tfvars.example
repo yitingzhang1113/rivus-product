@@ -1,0 +1,64 @@
+aws_region  = "us-east-1"
+environment = "staging"
+name_prefix = "rivus"
+vpc_cidr    = "10.42.0.0/16"
+azs         = ["us-east-1a", "us-east-1b"]
+
+batch_max_vcpus = 16
+
+# Opt in only with exact developer IAM role or user → existing 16-hex Rivus
+# user bindings. When empty, no local executor role exists.
+# local_backtest_executor_principal_user_ids = {
+#   "arn:aws:iam::<account-id>:role/<developer-role>" = "0123456789abcdef"
+#   # or "arn:aws:iam::<account-id>:user/<developer-user>" = "0123456789abcdef"
+# }
+
+# Staging AWS topology (which of Express MCP server / UI / trading / agent /
+# compute run) is declared once in infra/aws/staging/topology.tfvars
+# (staging_topology_profile = "full" | "scale_down", ADR-145) — not in this
+# file. Do not set express_server_enabled / ui_server_enabled /
+# trading_worker_enabled / agent_worker_enabled / compute_worker_enabled here;
+# those variables no longer exist as staging root inputs. Deploy with:
+#   make aws-staging-apply
+
+# Hosted MCP OAuth (ADR-056): required in every topology profile — the Express
+# MCP server is always on (ADR-145 Decision 4). make aws-staging-apply passes
+# these from AWS_STAGING_MCP_PUBLIC_URL / AWS_STAGING_APP_URL.
+#
+# rivus_mcp_public_url should be the stable Cloudflare domain in front of the
+# recreatable ECS Express host: https://mcp-staging.rivus.global/mcp. Set it ONCE
+# to that value — it never changes across Express server recreates. Only the CNAME
+# target in infra/cloudflare (aws_staging_mcp_ecs_hostname) has to track the new
+# AWS hostname after a recreate. See docs/infra/aws-batch.md "Bootstrap gotcha".
+# rivus_app_url must be the staging UI server's own endpoint — only reachable
+# under the "full" topology profile (see topology.tfvars) — never prod's
+# app.rivus.global; hosted MCP OAuth login redirects here.
+rivus_mcp_public_url   = "https://mcp-staging.rivus.global/mcp"
+rivus_app_url          = "https://staging-ui.example.com"
+
+# rivus_ui_image is written by `make aws-staging-ui-build` to
+# rivus_ui_image.auto.tfvars — same bootstrap pattern as the MCP server's
+# image. Only consumed when topology.tfvars sets staging_topology_profile = "full".
+# rivus_ui_image  = ""  # set via aws_staging_ui_image.auto.tfvars, not here
+
+# Datadog LLM Observability / APM. Keep DD_API_KEY in AWS Secrets Manager and
+# reference it from service_secrets when enabling this.
+datadog_enabled           = false
+datadog_site              = "us5.datadoghq.com"
+datadog_env               = "staging.aws.global"
+datadog_llmobs_ml_app     = "rivus-agent-system"
+datadog_agentless_enabled = true
+# service_secrets = {
+#   DD_API_KEY = "arn:aws:secretsmanager:us-east-1:<account-id>:secret:rivus/staging/datadog-api-key-xxxxxx"
+# }
+
+# Account-level CloudWatch Logs forwarding to Datadog. This applies to all
+# current and future us-east-1 log groups, excluding the Datadog Forwarder's own
+# log group to avoid recursive forwarding.
+datadog_log_account_policy_name   = "datadog-forward-all-logs"
+datadog_log_forwarder_lambda_arn  = "arn:aws:lambda:us-east-1:297195401577:function:DatadogIntegration-ForwarderStack-1C67SC-Forwarder-xLQW0Tr1X3JY"
+datadog_forwarder_log_group_name  = "/aws/lambda/DatadogIntegration-ForwarderStack-1C67SC-Forwarder-xLQW0Tr1X3JY"
+
+tags = {
+  Env = "staging"
+}

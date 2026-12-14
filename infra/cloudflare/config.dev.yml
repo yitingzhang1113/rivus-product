@@ -1,0 +1,41 @@
+# Cloudflare Tunnel config — local dev (Mac)
+# Copy to ~/.cloudflared/config.yml and fill in TUNNEL_UUID.
+#
+# WARNING: dev.rivus.global is public once the tunnel is running.
+# REQUIRED: create a Cloudflare Access application for dev.rivus.global in the
+# Cloudflare dashboard (Zero Trust → Access → Applications) restricted to your
+# team's email domain or IdP group. Fill in YOUR_TEAM and YOUR_AUD_TAG below.
+# Do not share the tunnel URL without an Access policy in place.
+#
+# Setup:
+#   cloudflared tunnel create rivus-dev   # prints TUNNEL_UUID
+#   cloudflared tunnel route dns rivus-dev dev.rivus.global
+#   cp this file ~/.cloudflared/config.yml
+#   make tunnel-dev
+
+tunnel: TUNNEL_UUID
+credentials-file: /Users/YOUR_USERNAME/.cloudflared/TUNNEL_UUID.json
+
+ingress:
+  # Block OpenAPI docs — also disabled in FastAPI when RIVUS_ENV != local,
+  # but kept here as defence-in-depth for dev overrides.
+  - hostname: dev.rivus.global
+    path: ^/(docs|redoc|openapi\.json)$
+    service: http_status:404
+
+  # Main ingress — gated by Cloudflare Access.
+  # Replace YOUR_TEAM and YOUR_AUD_TAG with values from Zero Trust dashboard.
+  - hostname: dev.rivus.global
+    service: http://localhost:8000
+    originRequest:
+      connectTimeout: 30s
+      keepAliveTimeout: 90s
+      keepAliveConnections: 100
+      access:
+        required: true
+        teamName: YOUR_TEAM.cloudflareaccess.com
+        audTag:
+          - YOUR_AUD_TAG
+
+  # Catch-all required by cloudflared — must be last.
+  - service: http_status:404

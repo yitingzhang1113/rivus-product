@@ -1,0 +1,162 @@
+#!/bin/bash
+# Boot the broker egress forward proxy.
+#
+# Fails hard on any step: a half-configured proxy that accepts connections but
+# forwards nothing (or worse, forwards everything) is more dangerous than an
+# instance that never comes up, because the ASG will replace a dead instance
+# but not a wrong one.
+#
+# -E so the ERR trap below survives being inherited into a function or subshell;
+# without it, wrapping any step in a function silently disarms the trap.
+set -Eeuo pipefail
+
+# Ask to be replaced, then guarantee it.
+#
+# set-instance-health alone is best-effort: the ASG API REJECTS it for an
+# instance that is still Pending, which is exactly what this instance is while
+# user-data runs, and the rejection is unobservable from here. So the call is
+# made (it is the clean path once the instance reaches InService, e.g. a later
+# re-run) and then the instance powers itself off unconditionally. A halted
+# instance fails the EC2 status check the ASG *does* watch, so replacement is
+# guaranteed rather than hoped for.
+fail_boot() {
+  trap - ERR
+
+  # The instance id is re-derived here rather than read from a global: this trap
+  # is armed before the IMDS calls below (a repo or network failure during
+  # `dnf install` is the likeliest early failure and must be covered), so
+  # $INSTANCE_ID does not necessarily exist yet when the handler runs.
+  local token instance_id
+  token=$(curl -sS -m 5 -X PUT "http://169.254.169.254/latest/api/token" \
+    -H "X-aws-ec2-metadata-token-ttl-seconds: 300" || true)
+  instance_id=$(curl -sS -m 5 -H "X-aws-ec2-metadata-token: $token" \
+    http://169.254.169.254/latest/meta-data/instance-id || true)
+
+  if [ -n "$instance_id" ]; then
+    aws autoscaling set-instance-health --region "${aws_region}" \
+      --instance-id "$instance_id" --health-status Unhealthy || true
+  fi
+
+  poweroff --force
+  exit 1
+}
+
+# Armed FIRST, before the package install and the IMDS calls below. A repo or
+# network failure during `dnf install` is the likeliest early failure of all,
+# and a trap armed after it does not cover it — leaving an instance that died
+# mid-boot sitting "running" forever holding the endpoint every live order
+# points at, because the ASG's EC2 health check only sees hypervisor
+# reachability, not whether squid works.
+trap fail_boot ERR
+
+# httpd-tools supplies htpasswd, used below to build squid's auth file. It is
+# NOT pulled in by the squid package — without it this script dies at the
+# htpasswd call and the proxy comes up with no credential file.
+dnf install -y squid httpd-tools awscli-2 jq
+
+TOKEN=$(curl -sS -X PUT "http://169.254.169.254/latest/api/token" \
+  -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+INSTANCE_ID=$(curl -sS -H "X-aws-ec2-metadata-token: $TOKEN" \
+  http://169.254.169.254/latest/meta-data/instance-id)
+
+# Credentials come from Secrets Manager at boot, never from user-data — the
+# launch template's user-data is readable by anyone with ec2:DescribeInstances.
+SECRET=$(aws secretsmanager get-secret-value \
+  --region "${proxy_credentials_secret_region}" \
+  --secret-id "${proxy_credentials_secret_arn}" \
+  --query SecretString --output text)
+PROXY_USER=$(printf '%s' "$SECRET" | jq -er .username)
+PROXY_PASS=$(printf '%s' "$SECRET" | jq -er .password)
+
+install -d -m 0755 /etc/squid
+touch /etc/squid/passwd
+chown squid:squid /etc/squid/passwd
+chmod 0640 /etc/squid/passwd
+# -i (password on stdin), NOT -b (password as an argv element): an argv value is
+# world-readable via /proc/<pid>/cmdline for the life of the call. -i also means
+# a password beginning with "-" is not parsed as an option.
+printf '%s' "$PROXY_PASS" | htpasswd -i -c /etc/squid/passwd "$PROXY_USER"
+unset PROXY_PASS SECRET
+
+cat >/etc/squid/squid.conf <<'SQUIDCONF'
+# CONNECT-tunnel-only forward proxy for broker order traffic.
+#
+# TLS is NEVER terminated here: squid blindly relays the encrypted tunnel, so
+# this host cannot observe broker API credentials or order contents even if it
+# is compromised. Do not add ssl_bump.
+
+auth_param basic program /usr/lib64/squid/basic_ncsa_auth /etc/squid/passwd
+auth_param basic realm rivus-egress
+auth_param basic children 5
+auth_param basic credentialsttl 1 hour
+
+acl authenticated proxy_auth REQUIRED
+acl SSL_ports port ${allowed_destination_ports}
+acl CONNECT method CONNECT
+acl broker_dst dstdomain ${allowed_destination_hosts}
+
+# Deny-first ordering: every request must clear authentication, an allowlisted
+# destination, and an allowlisted CONNECT port before the single allow rule.
+# Host and port are BOTH templated: they are two halves of one allowlist, and a
+# literal port here is a filter nobody reviews when the host list changes.
+http_access deny !authenticated
+http_access deny !broker_dst
+http_access deny !CONNECT
+http_access deny CONNECT !SSL_ports
+http_access allow authenticated broker_dst CONNECT SSL_ports
+http_access deny all
+
+http_port ${proxy_port}
+
+# Pure tunnel: nothing to cache, and no request bodies retained on disk.
+cache deny all
+cache_store_log none
+
+# Log destination host and result only. CONNECT lines carry no query strings or
+# credentials, so this is safe to retain for debugging order-path failures.
+access_log stdio:/var/log/squid/access.log squid
+
+forwarded_for delete
+via off
+httpd_suppress_version_string on
+SQUIDCONF
+
+squid -k parse
+systemctl enable --now squid
+
+# Claim the stable egress address LAST, only once squid is actually serving.
+# Associating earlier meant a boot that died at any later step still owned the
+# endpoint every live order is pointed at, while refusing every connection —
+# and the EC2 health check would never replace it.
+#
+# BOUNDED, and not a `grep -q` pipeline. Two ways the obvious
+# `until ss ... | grep -q ...; do sleep 1; done` hangs forever:
+#   1. squid's unit is forking — systemctl can return 0 and the daemon then
+#      die. An unbounded wait spins while nothing replaces the instance.
+#   2. `set -o pipefail` is active and `grep -q` exits at its FIRST match, so
+#      `ss` takes SIGPIPE and the pipeline returns 141 even when the port IS
+#      open — the loop then spins despite a healthy proxy.
+# So: capture ss output, pattern-match with `case`, and cap the attempts.
+squid_listening=false
+for _ in $(seq 1 60); do
+  listeners=$(ss -ltn "( sport = :${proxy_port} )" || true)
+  case "$listeners" in
+  *":${proxy_port}"*)
+    squid_listening=true
+    break
+    ;;
+  esac
+  sleep 1
+done
+
+# Called explicitly rather than left to the ERR trap: a trap cannot fire from
+# inside a loop CONDITION, so the self-replace path has to be reached by hand.
+if [ "$squid_listening" != true ]; then
+  fail_boot
+fi
+
+aws ec2 associate-address \
+  --region "${aws_region}" \
+  --instance-id "$INSTANCE_ID" \
+  --allocation-id "${eip_allocation_id}" \
+  --allow-reassociation

@@ -1,0 +1,17 @@
+{
+  "name": "Rivus",
+  "short_name": "Rivus",
+  "description": "Intelligent infrastructure for professional trading operations.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0e13",
+  "theme_color": "#00B8D9",
+  "icons": [
+    {
+      "src": "/rivus-favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

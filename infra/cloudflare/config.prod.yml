@@ -1,0 +1,40 @@
+# ---------------------------------------------------------------------------
+# cloudflared ingress — runs on the EC2 host alongside FastAPI.
+# Place at /etc/cloudflared/config.yml and run:  cloudflared tunnel run rivus
+#
+# Routes api.rivus.global -> FastAPI on localhost:8000, including WebSocket
+# upgrades (agent sessions). The Cloudflare Access gate on the API subdomain
+# (provisioned via infra/cloudflare/routing.tf) blocks unauthenticated requests
+# before they ever reach this tunnel.
+#
+# Setup:
+#   cloudflared tunnel create rivus-prod          # prints TUNNEL_UUID
+#   cloudflared tunnel route dns rivus-prod api.rivus.global
+#   sudo cp this file /etc/cloudflared/config.yml
+#   sudo sed -i 's/TUNNEL_UUID/YOUR_UUID/g' /etc/cloudflared/config.yml
+#   sudo cp ~/.cloudflared/YOUR_UUID.json /etc/cloudflared/YOUR_UUID.json
+#   make tunnel-prod-install
+# ---------------------------------------------------------------------------
+
+tunnel: TUNNEL_UUID
+credentials-file: /etc/cloudflared/TUNNEL_UUID.json
+
+# Tune for long-lived agent WebSocket connections.
+originRequest:
+  connectTimeout: 30s
+  noTLSVerify: true        # origin is localhost; TLS is terminated at Cloudflare edge
+  http2Origin: false
+
+ingress:
+  # API + WebSocket -> FastAPI. The Load Balancer health check
+  # (infra/aws/prod/cloudflare.tf) targets /livez, not /api/health — /api/health
+  # is an admin-only operator surface as of ADR-161.
+  - hostname: api.rivus.global
+    service: http://localhost:8000
+    originRequest:
+      keepAliveTimeout: 90s
+      keepAliveConnections: 100
+      tcpKeepAlive: 30s
+
+  # Catch-all required by cloudflared — must be last.
+  - service: http_status:404

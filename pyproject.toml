@@ -1,0 +1,6 @@
+[project]
+name = "rivus-product"
+version = "0.0.0"
+description = "Rivus Product: MCP, HTTP API, and UI."
+requires-python = ">=3.13"
+

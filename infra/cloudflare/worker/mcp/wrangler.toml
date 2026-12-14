@@ -1,0 +1,36 @@
+name = "rivus-mcp-router"
+main = "src/index.js"
+compatibility_date = "2026-06-15"
+
+# Route the dedicated MCP subdomain through this Worker. The mcp.rivus.global
+# CNAME (infra/cloudflare/routing.tf cloudflare_record.mcp_prod) is proxied
+# (orange-cloud), so requests hit Cloudflare's edge and this route matches; the
+# Worker then fetches the ri-hash ECS origin itself. The CNAME's DNS target is
+# irrelevant to the Worker (it fetches the origin host explicitly) — it only
+# needs to exist + be proxied so the hostname routes through Cloudflare.
+routes = [
+  { pattern = "mcp.rivus.global/*", zone_name = "rivus.global" },
+]
+
+[vars]
+# Bare ECS Express Gateway hostname for prod's MCP task — the same value as
+# infra/cloudflare/terraform.tfvars `aws_prod_mcp_ecs_hostname` and the host in
+# infra/aws/prod/terraform.tfvars `rivus_mcp_public_url` (scheme + /mcp stripped).
+# NOT a secret. The Worker fetches https://<this host>/<path> so the origin Host
+# header becomes this name, which the gateway requires (it 404s any other Host).
+RIVUS_MCP_ORIGIN_HOST = "ri-7a6e3fea47474dd2b131f2f75a182aab.ecs.us-east-1.on.aws"
+
+# In-Worker OAuth rate limit (defense-in-depth). Official Workers Rate Limiting
+# binding (GA 2025-09; requires wrangler >= 4.36). Bounds abusive bursts on the
+# OAuth state-creating paths (/register, /authorize, /device/*) per client IP.
+# The core proxy is guarded on this binding's presence, so removing this block
+# (e.g. if the plan ever gates the binding) leaves proxying fully functional and
+# the WAF rule (apply-hardening.mjs rivus_mcp_oauth_rate_limit) as the edge
+# limiter. namespace_id is any account-unique positive integer.
+[[ratelimits]]
+name = "OAUTH_RATE_LIMITER"
+namespace_id = "1101"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60

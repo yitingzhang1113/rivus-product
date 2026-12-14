@@ -1,0 +1,34 @@
+fastapi>=0.100.0
+uvicorn>=0.20.0
+sse-starlette>=1.6.0
+slowapi>=0.1.9
+pydantic>=2.11
+PyJWT>=2.8
+google-auth>=2.23
+httpx>=0.25.0
+python-dotenv==1.1.0
+# MCP 2.0 moved FastMCP out of mcp.server.fastmcp (rivus/mcp/http.py:16) — pin to 1.x.
+mcp>=1.0.0,<2
+websockets>=13.0,<14.0
+boto3>=1.34.0
+moto[server]>=5.0
+
+# --- Dependencies of the vendored rivus_platform wheel ---
+# The wheel ships with an empty Requires-Dist, so pip installs none of the
+# engine's own dependencies. Without these, `make setup` fails at
+# `import rivus.alpha_criteria` and `make rivus` cannot start the API server.
+# Each entry was required by an actual ImportError; the set was verified by
+# rebuilding .venv from scratch and running `make setup` then `make rivus`.
+numpy
+pandas
+scipy
+pyarrow
+websocket-client
+exchange-calendars
+defusedxml
+vaderSentiment
+yfinance
+prometheus-client
+markdown-it-py
+psutil
+pytest>=7.0.0

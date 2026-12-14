@@ -1,0 +1,7 @@
+{
+  "name": "Rivus — Design System Catalog",
+  "id": "rivus-design-system-catalog",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"]
+}

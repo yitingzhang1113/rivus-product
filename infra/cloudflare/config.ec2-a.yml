@@ -1,0 +1,35 @@
+# Cloudflare Tunnel config — EC2-A (primary, multi-EC2 LB setup)
+# Copy to /etc/cloudflared/config.yml on EC2-A.
+#
+# The Cloudflare Load Balancer (infra/aws/prod/cloudflare.tf) pools both
+# tunnels and distributes traffic with sticky WebSocket sessions.
+#
+# Setup on EC2-A:
+#   cloudflared tunnel create rivus-ec2-a   # prints TUNNEL_UUID_A
+#   cloudflared tunnel route dns rivus-ec2-a <TUNNEL_UUID_A>.cfargotunnel.com
+#   sudo cp this file /etc/cloudflared/config.yml
+#   sudo cp ~/.cloudflared/TUNNEL_UUID_A.json /etc/cloudflared/TUNNEL_UUID_A.json
+#   sudo sed -i 's/TUNNEL_UUID_A/YOUR_UUID/g' /etc/cloudflared/config.yml
+#   sudo systemctl enable --now cloudflared
+
+tunnel: TUNNEL_UUID_A
+credentials-file: /etc/cloudflared/TUNNEL_UUID_A.json
+
+originRequest:
+  connectTimeout: 30s
+  noTLSVerify: true
+  http2Origin: false
+
+ingress:
+  # API + WebSocket -> FastAPI. The Load Balancer health check
+  # (infra/aws/prod/cloudflare.tf) targets /livez, not /api/health — /api/health
+  # is an admin-only operator surface as of ADR-161.
+  - hostname: api.rivus.global
+    service: http://localhost:8000
+    originRequest:
+      keepAliveTimeout: 90s
+      keepAliveConnections: 100
+      tcpKeepAlive: 30s
+
+  # Catch-all required by cloudflared.
+  - service: http_status:404

@@ -1,0 +1,15 @@
+{
+  "codeConnect": {
+    "parser": "react",
+    "paths": {
+      "@/components/atoms": ["./src/components/atoms"]
+    },
+    "importPaths": {
+      "./src/components/atoms/*": "@/components/atoms"
+    },
+    "include": [
+      "src/**/*.figma.ts",
+      "src/**/*.figma.tsx"
+    ]
+  }
+}

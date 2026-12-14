@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rivus — Paper Trading Performance</title>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #111111;
+      --border: #222222;
+      --amber: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+      --muted: #6b7280;
+      --text: #f3f4f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+      font-size: 13px;
+      padding: 24px 16px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    h1 { color: var(--amber); font-size: 18px; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); margin-bottom: 24px; font-size: 11px; }
+    .stats { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 14px 20px;
+      min-width: 140px;
+    }
+    .stat-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+    .neutral { color: var(--amber); }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left;
+      color: var(--muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:hover td { background: var(--surface); }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .badge-yes  { background: rgba(34,197,94,0.15);  color: var(--green); }
+    .badge-no   { background: rgba(239,68,68,0.15);  color: var(--red); }
+    .badge-won  { background: rgba(34,197,94,0.15);  color: var(--green); }
+    .badge-lost { background: rgba(239,68,68,0.15);  color: var(--red); }
+    .badge-open { background: rgba(245,158,11,0.15); color: var(--amber); }
+    .empty { color: var(--muted); text-align: center; padding: 48px; }
+    #updated { color: var(--muted); font-size: 10px; margin-bottom: 16px; }
+    @media (max-width: 600px) {
+      .stats { flex-direction: column; }
+      table, thead, tbody, th, td, tr { display: block; }
+      th { display: none; }
+      td { padding: 4px 0; }
+      td::before {
+        content: attr(data-label) ': ';
+        color: var(--muted);
+        font-size: 10px;
+        text-transform: uppercase;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Rivus — Paper Trading</h1>
+  <p class="subtitle">AI-powered prediction market research. Automated paper bets on Polymarket.</p>
+  <div id="updated"></div>
+  <div class="stats" id="stats"></div>
+  <table>
+    <thead>
+      <tr>
+        <th>Market</th>
+        <th>Position</th>
+        <th>Rivus Prob</th>
+        <th>Entry Price</th>
+        <th>Edge</th>
+        <th>Status</th>
+        <th>P&amp;L</th>
+        <th>Placed</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    var API = "/api/public/performance";
+
+    function fmt(n, digits) {
+      if (n == null) return "—";
+      return Number(n).toFixed(digits != null ? digits : 2);
+    }
+
+    function addStat(container, label, value, cls) {
+      var card = document.createElement("div");
+      card.className = "stat";
+      var lbl = document.createElement("div");
+      lbl.className = "stat-label";
+      lbl.textContent = label;
+      var val = document.createElement("div");
+      val.className = "stat-value " + (cls || "neutral");
+      val.textContent = value;
+      card.appendChild(lbl);
+      card.appendChild(val);
+      container.appendChild(card);
+    }
+
+    function makeBadge(text, cls) {
+      var span = document.createElement("span");
+      span.className = "badge badge-" + cls;
+      span.textContent = text;
+      return span;
+    }
+
+    function addCell(row, text, label) {
+      var td = document.createElement("td");
+      td.setAttribute("data-label", label || "");
+      td.textContent = text;
+      row.appendChild(td);
+      return td;
+    }
+
+    function addBadgeCell(row, node, label) {
+      var td = document.createElement("td");
+      td.setAttribute("data-label", label || "");
+      td.appendChild(node);
+      row.appendChild(td);
+      return td;
+    }
+
+    function render(data) {
+      var stats = data.stats || {};
+      var bets  = data.bets  || [];
+
+      var updatedEl = document.getElementById("updated");
+      updatedEl.textContent = "Updated: " + (data.generated_at ? new Date(data.generated_at).toLocaleString() : "—");
+
+      var statsEl = document.getElementById("stats");
+      statsEl.textContent = "";
+      addStat(statsEl, "Total Bets", stats.total_bets != null ? stats.total_bets : 0, "neutral");
+      addStat(statsEl, "Open", stats.open_bets != null ? stats.open_bets : 0, "neutral");
+
+      var wr    = stats.win_rate;
+      var wrTxt = wr != null ? (wr * 100).toFixed(1) + "%" : "—";
+      var wrCls = wr == null ? "neutral" : wr >= 0.55 ? "positive" : wr < 0.45 ? "negative" : "neutral";
+      addStat(statsEl, "Win Rate", wrTxt, wrCls);
+
+      var pnl    = stats.cumulative_pnl != null ? stats.cumulative_pnl : 0;
+      var pnlTxt = (pnl >= 0 ? "+" : "") + fmt(pnl, 3) + " units";
+      addStat(statsEl, "Cumulative P&L", pnlTxt, pnl >= 0 ? "positive" : "negative");
+
+      var tbody = document.getElementById("rows");
+      tbody.textContent = "";
+
+      if (bets.length === 0) {
+        var tr = document.createElement("tr");
+        var td = document.createElement("td");
+        td.colSpan = 8;
+        td.className = "empty";
+        td.textContent = "No paper bets placed yet — scanner runs every hour.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      bets.forEach(function(b) {
+        var tr = document.createElement("tr");
+
+        var titleTd = document.createElement("td");
+        titleTd.setAttribute("data-label", "Market");
+        var title = b.market_title || b.market_id || "—";
+        titleTd.textContent = title.length > 70 ? title.slice(0, 70) + "…" : title;
+        tr.appendChild(titleTd);
+
+        addBadgeCell(tr, makeBadge(b.position || "—", (b.position || "").toLowerCase()), "Position");
+
+        addCell(tr,
+          b.model_prob != null ? fmt(b.model_prob * 100, 1) + "%" : "—",
+          "Rivus Prob");
+
+        addCell(tr,
+          b.entry_price != null ? fmt(b.entry_price * 100, 1) + "¢" : "—",
+          "Entry Price");
+
+        addCell(tr,
+          b.edge_pct != null ? fmt(b.edge_pct, 1) + "%" : "—",
+          "Edge");
+
+        addBadgeCell(tr, makeBadge(b.status || "open", (b.status || "open").toLowerCase()), "Status");
+
+        var pnlTd = document.createElement("td");
+        pnlTd.setAttribute("data-label", "P&L");
+        if (b.pnl != null) {
+          pnlTd.textContent = (b.pnl >= 0 ? "+" : "") + fmt(b.pnl, 3);
+          pnlTd.className = b.pnl >= 0 ? "positive" : "negative";
+        } else {
+          pnlTd.textContent = "open";
+          pnlTd.style.color = "var(--muted)";
+        }
+        tr.appendChild(pnlTd);
+
+        addCell(tr,
+          b.placed_at ? new Date(b.placed_at).toLocaleDateString() : "—",
+          "Placed");
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    fetch(API)
+      .then(function(r) { return r.json(); })
+      .then(render)
+      .catch(function() {
+        var tbody = document.getElementById("rows");
+        tbody.textContent = "";
+        var tr = document.createElement("tr");
+        var td = document.createElement("td");
+        td.colSpan = 8;
+        td.className = "empty";
+        td.textContent = "Could not load performance data. Is the Rivus server running?";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      });
+  </script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars must be gitignored.
+
+cloudflare_api_token = "REPLACE_ME"
+account_id           = "REPLACE_ME"
+zone_id              = "REPLACE_ME"
+
+# API origin options:
+#   tunnel      -> single EC2 cloudflared tunnel
+#   ecs_alb     -> ECS Fargate ALB CNAME
+#   external_lb -> infra/aws/prod/cloudflare.tf owns api.rivus.global
+api_origin_mode = "tunnel"
+
+tunnel_id            = "REPLACE_ME" # UUID from `cloudflared tunnel create rivus`
+ecs_api_alb_hostname = ""           # e.g. dxxxx.us-east-1.elb.amazonaws.com
+
+# Stable domain for AWS staging's Express MCP server (mcp-staging.rivus.global).
+# Two-step bootstrap after any staging Express server recreate:
+#   1. Apply infra/aws/staging (server gets a new hostname if recreated), then
+#      read it: terraform -chdir=infra/aws/staging output -raw rivus_staging_server_url
+#   2. Strip the https:// scheme and /mcp path, put the bare hostname here, and
+#      apply infra/cloudflare. staging's rivus_mcp_public_url stays fixed at
+#      https://mcp-staging.rivus.global/mcp forever after.
+# Leave empty to skip the record entirely.
+aws_staging_mcp_ecs_hostname = "" # e.g. ri-abc123.ecs.us-east-1.on.aws
+
+# Stable domain for AWS prod's Express MCP server (mcp.rivus.global). Unlike
+# staging, the prod ECS Express host is stable/hardcoded and does not recreate,
+# so this value rarely changes. It is the bare hostname from
+# infra/aws/prod/terraform.tfvars `rivus_mcp_public_url` with the https:// scheme
+# and /mcp path stripped. Leave empty to skip the record entirely.
+aws_prod_mcp_ecs_hostname = "ri-7a6e3fea47474dd2b131f2f75a182aab.ecs.us-east-1.on.aws"
+
+access_allowed_emails  = ["you@rivus.global"]
+access_allowed_domains = ["rivus.global"]

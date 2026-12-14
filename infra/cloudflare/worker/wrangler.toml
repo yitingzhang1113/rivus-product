@@ -1,0 +1,28 @@
+name = "rivus-edge-router"
+main = "src/index.js"
+compatibility_date = "2026-06-15"
+
+routes = [
+  { pattern = "rivus.global/api/*", zone_name = "rivus.global" },
+  { pattern = "rivus.global/ws/*", zone_name = "rivus.global" },
+  { pattern = "rivus.global/mcp*", zone_name = "rivus.global" },
+  { pattern = "rivus.global/.well-known/oauth-authorization-server", zone_name = "rivus.global" },
+  { pattern = "rivus.global/.well-known/oauth-authorization-server/*", zone_name = "rivus.global" },
+  { pattern = "rivus.global/.well-known/oauth-protected-resource/*", zone_name = "rivus.global" },
+]
+
+[vars]
+# Bare AWS ECS Express Gateway hostname for the unified Rivus server (serves
+# /api/*, /ws/*, and /mcp* from the same task) — the same host
+# infra/cloudflare/worker/mcp/wrangler.toml's RIVUS_MCP_ORIGIN_HOST uses for
+# mcp.rivus.global. Previously pointed at a GCP Cloud Run URL
+# (rivus-server-oriv235fwq-uc.a.run.app) left over from before the AWS
+# migration — GCP is deprecated repo-wide; AWS is the only prod surface. That
+# stale origin silently broke every /api/* proxy path and the demo-request
+# founders-notification forward (best-effort, so failures never surfaced).
+RIVUS_SERVER_ORIGIN = "https://ri-7a6e3fea47474dd2b131f2f75a182aab.ecs.us-east-1.on.aws"
+
+[[kv_namespaces]]
+binding = "DEMO_REQUESTS"
+id = "442f1f9afbfe4bb5a83eb978e8058ee0"
+preview_id = "1bc5e37c7e1f47a39dfb55a1b1a41106"

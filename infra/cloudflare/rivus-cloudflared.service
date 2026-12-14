@@ -1,0 +1,22 @@
+# systemd unit for cloudflared on EC2 (production)
+# Install: sudo cp this file /etc/systemd/system/cloudflared.service
+#          sudo systemctl daemon-reload
+#          sudo systemctl enable --now cloudflared
+#
+# Or use: make tunnel-prod-install
+
+[Unit]
+Description=Cloudflare Tunnel — Rivus
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/cloudflared tunnel --config /etc/cloudflared/config.yml run
+Restart=on-failure
+RestartSec=5s
+# Give cloudflared 30s to reconnect before systemd declares it failed
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

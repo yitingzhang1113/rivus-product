@@ -1,0 +1,43 @@
+aws_region      = "us-east-1"
+cluster_name    = "rivus"
+
+azs = ["us-east-1a", "us-east-1b", "us-east-1c"]
+vpc_cidr = "10.0.0.0/16"
+
+# Rivus server image — reused by Batch job definitions and optional ECS services:
+#   aws ecr create-repository --repository-name rivus-server
+#   docker build -f Dockerfile.rivus -t <account>.dkr.ecr.us-east-1.amazonaws.com/rivus-server:latest .
+#   docker push <account>.dkr.ecr.us-east-1.amazonaws.com/rivus-server:latest
+rivus_server_image = ""
+
+# Map ECS env var names to Secrets Manager ARN selectors.
+ecs_secret_environment = {
+  # RIVUS_INTERNAL_SERVICE_TOKEN = "arn:aws:secretsmanager:us-east-1:<account>:secret:rivus/prod/rivus:internal_service_token::"
+  # DD_API_KEY = "arn:aws:secretsmanager:us-east-1:<account>:secret:rivus/prod/datadog-api-key-xxxxxx"
+  # RIVUS_EDGE_ORIGIN_SECRET (ADR-066): origin edge-transit verification secret,
+  # shared with the Cloudflare Worker's RIVUS_EDGE_ORIGIN_SECRET binding. See
+  # the ADR for the safe rollout ordering before setting this.
+  # RIVUS_EDGE_ORIGIN_SECRET = "arn:aws:secretsmanager:us-east-1:<account>:secret:rivus/prod/rivus:edge_origin_secret::"
+}
+
+# Datadog LLM Observability / APM. Keep DD_API_KEY in Secrets Manager and
+# reference it from ecs_secret_environment when enabling this.
+datadog_enabled           = false
+datadog_site              = "us5.datadoghq.com"
+datadog_env               = "prod"
+datadog_llmobs_ml_app     = "rivus-agent-system"
+datadog_agentless_enabled = true
+
+# Cloudflare routing lives in the standalone infra/cloudflare/ root, not here.
+# Only the provider credential remains wired into this root (providers.tf).
+cloudflare_api_token = ""
+
+# Subscribed to both CloudWatch alarm SNS topics. Empty = topics and alarms
+# exist but deliver to nobody.
+alarm_notification_email   = "alerts@rivus.global"
+
+tags = {
+  Project   = "rivus"
+  ManagedBy = "terraform"
+  Env       = "prod"
+}

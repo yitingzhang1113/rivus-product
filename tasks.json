@@ -1,0 +1,258 @@
+{
+  "_schema": {
+    "version": "1.2",
+    "description": "Task registry for rivus-product (UI + HTTP API + MCP).",
+    "task_id_prefix": "PD",
+    "task_id_format": "PD-<slug>-<hash4>. Slug: 2-3 word kebab from description. Hash: first 4 of sha256(slug+timestamp).",
+    "test_command": "cd ui && npm test",
+    "field_protection": {
+      "agents_may_modify": [
+        "status",
+        "passes",
+        "assigned_to",
+        "completed_at",
+        "blocked_reason",
+        "worktree_branch",
+        "host",
+        "tmux_session",
+        "started_at",
+        "pid",
+        "host_ip",
+        "claude_session_id",
+        "progress"
+      ],
+      "agents_must_not_modify": [
+        "id",
+        "description",
+        "acceptance_criteria",
+        "priority",
+        "dependencies"
+      ]
+    },
+    "status_values": [
+      "backlog",
+      "not_started",
+      "in_progress",
+      "blocked",
+      "completed"
+    ],
+    "session_fields": {
+      "description": "Fill these when claiming a task. Commit + push immediately so others can see active work.",
+      "fields": [
+        "worktree_branch",
+        "host",
+        "tmux_session",
+        "started_at",
+        "pid",
+        "host_ip",
+        "claude_session_id"
+      ]
+    }
+  },
+  "project": "rivus_product",
+  "created": "2026-08-21",
+  "spec": "docs/specs/README_legacy_bugs_batch.md",
+  "description": "Product UI/API/MCP backlog. Specs under docs/specs/.",
+  "tasks": [
+    {
+      "id": "PD-worldview-online-crud-b4e0",
+      "title": "worldview online crud",
+      "spec": "docs/specs/014_worldview_online_crud/spec.md",
+      "description": "Worldview create/edit/delete in the UI. CRUD handlers exist in WorldviewsView; only buttons and copy are missing.",
+      "acceptance_criteria": [
+        "On `/worldviews` with zero worldviews, the empty state offers a visible \"Create worldview\" action that opens the create form.",
+        "On `/worldviews` with \u22651 worldview, each worldview card or the selected detail offers visible Edit and Delete actions.",
+        "Edit pre-fills the existing worldview and saves via `updateWorldview`; create saves via `createWorldview`; delete asks for confirmation and calls `deleteWorldview`, then refreshes the list.",
+        "MCP-based management continues to work (no regression in the `worldview` / `instrument_catalog` tool paths).",
+        "`WorldviewsView.test.jsx` covers create, edit, and delete happy paths plus delete confirmation."
+      ],
+      "priority": 1,
+      "dependencies": [],
+      "status": "completed",
+      "assigned_to": "0717lee",
+      "blocked_reason": null,
+      "completed_at": "2026-08-22T07:44:56Z",
+      "passes": "cd ui && npm test — 45 files / 504 tests passed (2026-08-22)",
+      "progress": "Merged to main via PR #3 (spec 014).",
+      "worktree_branch": "pd-worldview-online-crud",
+      "host": null,
+      "tmux_session": null,
+      "started_at": "2026-08-21T13:10:14Z"
+    },
+    {
+      "id": "PD-worldview-interactive-metrics-e70a",
+      "title": "worldview interactive metrics",
+      "spec": "docs/specs/015_worldview_interactive_metrics/spec.md",
+      "description": "Make the worldview surface clickable/interactive and include quote + MACD/KDJ/RSI metrics.",
+      "acceptance_criteria": [
+        "Worldview cards have visible hover/focus states and keyboard activation; the selected worldview opens an interactive detail (not just a static config card).",
+        "The detail/popover surfaces the metric set from the attached screenshot: per-instrument price, % change, and technical indicators where the data source provides them; missing data renders an explicit empty state (no synthetic numbers).",
+        "Clicking a metric or instrument drills into the corresponding instrument/worldview surface rather than doing nothing.",
+        "No regression in worldview CRUD (spec 014) or in the `WorldviewChip` header behavior; tests updated for the new interaction layer."
+      ],
+      "priority": 2,
+      "dependencies": [
+        "PD-worldview-online-crud-b4e0"
+      ],
+      "status": "in_progress",
+      "assigned_to": "0717lee",
+      "blocked_reason": null,
+      "completed_at": null,
+      "passes": "cd ui && npm test — 45 files / 511 tests passed (2026-08-23)",
+      "progress": "Implemented; PR pending review. Instrument metrics panel + drill-down on WorldviewsView (spec 015).",
+      "worktree_branch": "pd-worldview-interactive-metrics",
+      "host": null,
+      "tmux_session": null,
+      "started_at": "2026-08-23T02:00:33Z"
+    },
+    {
+      "id": "PD-alert-retry-button-ef78",
+      "title": "alert retry button",
+      "spec": "docs/specs/016_alert_retry_button/spec.md",
+      "description": "Alert strips on fetch errors have no Retry (ObserveView role=alert, LandingView catalog error).",
+      "acceptance_criteria": [
+        "On `/observe` with `/metrics` or REST fetch failing, the `role=\"alert\"` strip renders a Retry button; clicking it re-runs the failed fetch and the alert clears on success.",
+        "On `/landing` with the MCP catalog fetch failing, the error note renders a Retry button that re-runs the catalog load.",
+        "Tests cover the retry action for both surfaces (button present, click re-fetches, alert disappears on success)."
+      ],
+      "priority": 2,
+      "dependencies": [],
+      "status": "completed",
+      "assigned_to": "0717lee",
+      "blocked_reason": null,
+      "completed_at": "2026-08-22T07:44:56Z",
+      "passes": "cd ui && npm test — 45 files / 501 tests passed (2026-08-22)",
+      "progress": "Merged to main via PR #7 (spec 016).",
+      "worktree_branch": "pd-alert-retry-button",
+      "host": null,
+      "tmux_session": null,
+      "started_at": "2026-08-22T05:07:55Z"
+    },
+    {
+      "id": "PD-campaign-lifecycle-ui-c29a",
+      "title": "campaign lifecycle ui",
+      "spec": "docs/specs/017_campaign_lifecycle_ui/spec.md",
+      "description": "Campaign lifecycle via UI \u2014 Resume/Stop/Delete handlers are wired but only the MCP note renders.",
+      "acceptance_criteria": [
+        "A failed/interrupted/stopped campaign shows a **Resume** button that calls the wired `onResume` (with the existing confirm/error flow).",
+        "A running/in-progress campaign shows a **Stop** button that calls the wired `onStop` and flips the row to `stopped`.",
+        "A terminal campaign shows a **Delete** button that calls the wired `onDelete` with confirmation and removes the row.",
+        "The MCP note is removed (or kept only as supplementary copy) once real controls render; MCP lifecycle tools still work.",
+        "`AlphaMiningView.test.jsx` covers the three button states and their handlers."
+      ],
+      "priority": 1,
+      "dependencies": [
+        "PD-campaign-card-ui-controls-9145"
+      ],
+      "status": "completed",
+      "assigned_to": "Axiya3749",
+      "blocked_reason": null,
+      "completed_at": "2026-08-25T10:56:50Z",
+      "passes": "cd ui && npm test — 45 files / 516 tests passed (2026-08-25)",
+      "progress": "Merged via PR #6 (specs 017 + 020, campaign lifecycle Resume/Stop/Delete controls).",
+      "worktree_branch": "pd-campaign-lifecycle-ui",
+      "host": null,
+      "tmux_session": null,
+      "started_at": "2026-08-22T04:05:00Z"
+    },
+    {
+      "id": "PD-alpha-stuck-in-progress-031c",
+      "title": "alpha stuck in progress",
+      "spec": "docs/specs/018_alpha_stuck_in_progress/spec.md",
+      "description": "Campaign done but alphas still show IN PROGRESS \u2014 mapStatus defaults unknown statuses to in_progress.",
+      "acceptance_criteria": [
+        "Reproduce with a completed campaign: open **Alpha Pool** \u2192 Mining \u2192 campaign detail; no alpha row shows `IN PROGRESS`.",
+        "Terminal alphas show their real verdict/status (`accepted`, `rejected`, `complete`, etc.) rather than the `in_progress` fallback.",
+        "Alphas from a truly running campaign still show `IN PROGRESS`.",
+        "Regression test: campaign marked `complete` \u2192 all child alphas resolve to non-`in_progress` statuses; unknown status does not default to `in_progress` when the parent campaign is terminal."
+      ],
+      "priority": 1,
+      "dependencies": [],
+      "status": "in_progress",
+      "assigned_to": "0717lee",
+      "blocked_reason": null,
+      "completed_at": null,
+      "passes": "cd ui && npm test — 45 files / 501 tests passed (2026-08-22)",
+      "progress": "Implemented; PR pending review. Alpha node status reconciled against terminal campaign state (spec 018).",
+      "worktree_branch": "pd-alpha-stuck-in-progress",
+      "host": null,
+      "tmux_session": null,
+      "started_at": "2026-08-22T03:29:46Z"
+    },
+    {
+      "id": "PD-mining-list-interactive-d3d3",
+      "title": "mining list interactive",
+      "spec": "docs/specs/019_mining_list_interactive/spec.md",
+      "description": "Make the mining campaign list more interactive (hover, expand, row actions).",
+      "acceptance_criteria": [
+        "Each campaign row is keyboard-accessible and shows hover/focus states.",
+        "Rows can expand to reveal inline detail (hypothesis, counts, universe) or offer an explicit action menu without leaving the list.",
+        "Where a row-level action applies (stop/resume/delete), it reuses the handlers from spec 017 and does not require opening the detail card.",
+        "Existing sort + select behavior keeps working; tests cover expanded state and row actions."
+      ],
+      "priority": 2,
+      "dependencies": [
+        "PD-campaign-lifecycle-ui-c29a",
+        "PD-campaign-card-ui-controls-9145"
+      ],
+      "status": "not_started",
+      "assigned_to": null,
+      "blocked_reason": null,
+      "completed_at": null,
+      "passes": null,
+      "progress": null,
+      "worktree_branch": null,
+      "host": null,
+      "tmux_session": null,
+      "started_at": null
+    },
+    {
+      "id": "PD-campaign-card-ui-controls-9145",
+      "title": "campaign card ui controls",
+      "spec": "docs/specs/020_campaign_card_ui_controls/spec.md",
+      "description": "Remove the passive campaign detail card; expose Resume/Stop/Delete UI controls (pair with 017).",
+      "acceptance_criteria": [
+        "The campaign detail surface no longer presents lifecycle actions solely as an MCP note; Resume/Stop/Delete buttons render per the status rules from spec 017.",
+        "The surface keeps the scannable metadata (status, hypothesis, counts, started) in a compact form \u2014 a card is acceptable if it is interactive and contains the controls.",
+        "Busy/error states from the wired handlers (`resuming`, `stopping`, `deleting`, `*Error`) render in the control area.",
+        "Tests cover the control states and confirm dialogs (shared with spec 017)."
+      ],
+      "priority": 1,
+      "dependencies": [],
+      "status": "completed",
+      "assigned_to": "Axiya3749",
+      "blocked_reason": null,
+      "completed_at": "2026-08-25T10:56:50Z",
+      "passes": "cd ui && npm test — 45 files / 516 tests passed (2026-08-25)",
+      "progress": "Merged via PR #6 (specs 017 + 020, campaign lifecycle Resume/Stop/Delete controls).",
+      "worktree_branch": "pd-campaign-lifecycle-ui",
+      "host": null,
+      "tmux_session": null,
+      "started_at": "2026-08-22T04:05:00Z"
+    },
+    {
+      "id": "PD-observe-numbers-mismatch-2fe8",
+      "title": "observe numbers mismatch",
+      "spec": "docs/specs/021_observe_numbers_mismatch/spec.md",
+      "description": "Observe trading totals (P&L/equity from Prometheus metrics) do not match the running system.",
+      "acceptance_criteria": [
+        "Reproduce by comparing the Observe Trading panel against the running engine/broker state; document the delta and its direction.",
+        "After the fix, panel totals agree with the engine's authoritative state within a defined tolerance (state the tolerance in the implementation).",
+        "When the snapshot is stale or the source is unavailable, the panel shows the last-updated time and/or an explicit stale marker rather than presenting mismatched values as current.",
+        "Regression tests cover the metric derivation and staleness rendering."
+      ],
+      "priority": 1,
+      "dependencies": [],
+      "status": "not_started",
+      "assigned_to": null,
+      "blocked_reason": null,
+      "completed_at": null,
+      "passes": null,
+      "progress": null,
+      "worktree_branch": null,
+      "host": null,
+      "tmux_session": null,
+      "started_at": null
+    }
+  ]
+}

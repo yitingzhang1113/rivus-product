@@ -1,0 +1,32 @@
+# Cloudflare Pages project config for the Rivus React frontend.
+#
+# Pages serves the built bundle at app.rivus.global (subdomain, no path prefix).
+# The FastAPI backend is reached at mcp.rivus.global (edge Worker -> ECS origin).
+#
+# HUMAN-READABLE REFERENCE ONLY — this file is not read by `wrangler pages
+# deploy` (invoked with explicit CLI flags, not `--config`; the project has no
+# Pages Functions/bindings that would need it) and there is no Cloudflare
+# git-integration build reading it either — this project has no connected
+# GitHub repo (see routing.tf's `cloudflare_pages_project.rivus_app`, no
+# `source` block). It documents the values that
+# .github/workflows/prod-deploy.yml and routing.tf must agree on.
+
+name = "rivus-app"
+pages_build_output_dir = "dist"
+
+[build]
+command = "npm run build"
+root_dir = "rivus/ui"
+
+# VITE_API_BASE is a CI-time build env var: the deploy workflow sets it in the
+# shell before running `npm run build` in rivus/ui, and Vite bakes it into the
+# JS bundle at build time (import.meta.env.VITE_API_BASE). It is NOT a
+# Pages-native runtime [vars] substitution — that mechanism only fires for
+# Cloudflare git-integration builds, which this project deliberately does not
+# use (see the header note above and infra/cloudflare/README.md).
+[vars]
+# mcp.rivus.global (edge Worker -> ECS Express origin) serves the full REST
+# API today; api.rivus.global has no DNS record yet (see
+# infra/aws/prod/cloudflare.tf, record management off by default). Cut back
+# to api.rivus.global once the record exists.
+VITE_API_BASE = "https://mcp.rivus.global"
